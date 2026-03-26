@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FaceAttend Pro — Smart Attendance System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Face-API loaded with error handling; app works in simulation if CDN fails -->
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"
+          onerror="console.warn('face-api.js failed to load — simulation mode active')"></script>
+</head>
+<body>
+
+  <!-- ── SIDEBAR ───────────────────────── -->
+  <nav class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-icon">👁️</div>
+      <span class="logo-text">FaceAttend</span>
+    </div>
+
+    <div class="nav-menu">
+      <button class="nav-item active" data-page="dashboard">
+        <span class="nav-icon">📊</span>
+        <span>Dashboard</span>
+      </button>
+      <button class="nav-item" data-page="scan">
+        <span class="nav-icon">📸</span>
+        <span>Scanner</span>
+      </button>
+      <button class="nav-item" data-page="students">
+        <span class="nav-icon">👥</span>
+        <span>Students</span>
+      </button>
+      <button class="nav-item" data-page="records">
+        <span class="nav-icon">📋</span>
+        <span>Records</span>
+      </button>
+      <button class="nav-item" data-page="reports">
+        <span class="nav-icon">📈</span>
+        <span>Reports</span>
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar">A</div>
+        <div class="user-details">
+          <span class="user-name">Admin</span>
+          <span class="user-role">Administrator</span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── MAIN CONTENT ─────────────────── -->
+  <main class="main-content">
+
+    <header class="top-header">
+      <div class="header-left">
+        <h1 class="page-title" id="dynamic-page-title">Dashboard</h1>
+      </div>
+      <div class="header-right">
+        <div class="header-time">
+          <span id="live-clock">00:00:00</span>
+          <span id="today-label">Loading...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Global notification toast -->
+    <div id="notification" class="notification" role="alert" aria-live="polite"></div>
+
+    <!-- ── DASHBOARD ─────────────────── -->
+    <div class="page active" id="page-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card blue">
+          <div class="stat-icon-wrap"><div class="stat-icon">👥</div></div>
+          <div class="stat-info"><h3 id="stat-total">0</h3><p>Total Students</p></div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-icon-wrap"><div class="stat-icon">✅</div></div>
+          <div class="stat-info">
+            <h3 id="stat-present">0</h3>
+            <p>Present Today</p>
+            <div class="stat-sub" id="stat-present-pct">0% Rate</div>
+          </div>
+        </div>
+        <div class="stat-card orange">
+          <div class="stat-icon-wrap"><div class="stat-icon">⏰</div></div>
+          <div class="stat-info"><h3 id="stat-late">0</h3><p>Late Arrivals</p></div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-icon-wrap"><div class="stat-icon">❌</div></div>
+          <div class="stat-info"><h3 id="stat-absent">0</h3><p>Absent</p></div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="card large">
+          <div class="card-header"><h3>📈 Weekly Overview</h3></div>
+          <div class="chart-area">
+            <div class="bar-chart" id="week-chart"></div>
+            <div class="bar-labels" id="week-labels"></div>
+          </div>
+          <div class="progress-list">
+            <div class="progress-item">
+              <span>On Time</span>
+              <div class="progress-bar"><div class="progress-fill green" id="bar-ontime" style="width:0%"></div></div>
+              <span class="progress-pct" id="pct-ontime">0%</span>
+            </div>
+            <div class="progress-item">
+              <span>Late</span>
+              <div class="progress-bar"><div class="progress-fill orange" id="bar-late" style="width:0%"></div></div>
+              <span class="progress-pct" id="pct-late">0%</span>
+            </div>
+            <div class="progress-item">
+              <span>Absent</span>
+              <div class="progress-bar"><div class="progress-fill red" id="bar-absent" style="width:0%"></div></div>
+              <span class="progress-pct" id="pct-absent">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>🕐 Recent Activity</h3></div>
+          <div class="timeline" id="recent-timeline">
+            <div class="empty-state small"><p>No activity yet</p></div>
+          </div>
+          <div class="quick-actions">
+            <button class="btn btn-primary btn-block" data-page="scan">📸 Start Scanning</button>
+            <button class="btn btn-outline btn-block" onclick="openModal('addStudent')">➕ Add Student</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCANNER ───────────────────── -->
+    <div class="page" id="page-scan">
+      <div class="scan-layout">
+        <div class="scan-main">
+          <div class="camera-card">
+            <div class="camera-header">
+              <span class="cam-title">Live Recognition</span>
+              <div class="cam-status">
+                <span class="badge badge-offline" id="cam-status-badge">● OFFLINE</span>
+                <span class="badge badge-info" id="detect-count-badge">0 Faces</span>
+              </div>
+            </div>
+
+            <div class="camera-view">
+              <video id="video" autoplay muted playsinline></video>
+              <canvas id="canvas"></canvas>
+              <div class="scan-line" id="scan-line"></div>
+              <div class="cam-overlay" id="cam-overlay">
+                <div class="loader">
+                  <div class="spinner"></div>
+                  <p id="model-status">Initializing AI...</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="camera-controls">
+              <button class="btn btn-success" id="btn-start" onclick="Camera.start()" disabled>▶ Start</button>
+              <button class="btn btn-danger"  id="btn-stop"  onclick="Camera.stop()"  disabled>■ Stop</button>
+              <button class="btn btn-highlight" id="btn-capture" onclick="Camera.capture()" disabled>📸 Capture &amp; Mark</button>
+            </div>
+
+            <div id="detect-result-area"></div>
+          </div>
+        </div>
+
+        <div class="scan-sidebar">
+          <div class="card">
+            <div class="card-header"><h3>⚙️ Settings</h3></div>
+            <div class="settings-form">
+              <div class="form-group">
+                <label>Class Filter</label>
+                <select id="scan-class" class="form-control">
+                  <option value="">All Classes</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>On-Time Cutoff</label>
+                  <div class="time-picker">
+                    <input type="number" id="ontime-hour"   value="8"  min="1" max="12" class="form-control">
+                    <span>:</span>
+                    <input type="number" id="ontime-minute" value="30" min="0" max="59" class="form-control">
+                    <select id="ontime-ampm" class="form-control"><option>AM</option><option>PM</option></select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Late Cutoff</label>
+                  <div class="time-picker">
+                    <input type="number" id="late-hour"   value="9" min="1" max="12" class="form-control">
+                    <span>:</span>
+                    <input type="number" id="late-minute" value="0" min="0" max="59" class="form-control">
+                    <select id="late-ampm" class="form-control"><option>AM</option><option>PM</option></select>
+                  </div>
+                </div>
+              </div>
+              <div class="time-preview">
+                <span class="dot green"></span> Before <strong id="preview-ontime">8:30 AM</strong> = On Time<br>
+                <span class="dot orange"></span> Before <strong id="preview-late">9:00 AM</strong> = Late<br>
+                <span class="dot red"></span> After that = Absent
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>📝 Today's Log</h3>
+              <span class="badge badge-success" id="scan-count-badge">0</span>
+            </div>
+            <div id="scan-log" class="log-list">
+              <div class="empty-state small"><p>No scans yet</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── STUDENTS ──────────────────── -->
+    <div class="page" id="page-students">
+      <div class="toolbar">
+        <input type="text" id="student-search" placeholder="🔍 Search by name or ID…" class="form-control"
+               oninput="Students.render()">
+        <select id="student-class-filter" class="form-control" onchange="Students.render()">
+          <option value="">All Classes</option>
+        </select>
+        <button class="btn btn-primary" onclick="openModal('addStudent')">➕ Add Student</button>
+      </div>
+      <div class="student-grid" id="student-cards"></div>
+      <div id="students-empty" class="empty-state" style="display:none"><p>No students found</p></div>
+    </div>
+
+    <!-- ── RECORDS ───────────────────── -->
+    <div class="page" id="page-records">
+      <div class="card filter-card">
+        <div class="filter-row">
+          <input type="date" id="filter-date" class="form-control">
+          <select id="filter-class" class="form-control">
+            <option value="">All Classes</option>
+          </select>
+          <select id="filter-status" class="form-control">
+            <option value="">All Status</option>
+            <option value="on-time">On Time</option>
+            <option value="late">Late</option>
+          </select>
+          <button class="btn btn-primary"  onclick="Records.apply()">Filter</button>
+          <button class="btn btn-outline"  onclick="Records.apply(); document.getElementById('filter-date').value=''; document.getElementById('filter-class').value=''; document.getElementById('filter-status').value='';">Clear</button>
+          <button class="btn btn-highlight" onclick="App.exportCSV()">⬇ Export</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Class</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="records-tbody"></tbody>
+          </table>
+        </div>
+        <div id="records-empty" class="empty-state" style="display:none"><p>No records found</p></div>
+      </div>
+    </div>
+
+    <!-- ── REPORTS ───────────────────── -->
+    <div class="page" id="page-reports">
+      <div class="stats-grid small">
+        <div class="stat-card plain"><div class="stat-info"><h3 id="rpt-sessions">0</h3><p>Sessions</p></div></div>
+        <div class="stat-card plain"><div class="stat-info"><h3 id="rpt-avg">0%</h3><p>Avg Rate</p></div></div>
+        <div class="stat-card plain"><div class="stat-info"><h3 id="rpt-perfect">0</h3><p>Perfect Attend.</p></div></div>
+        <div class="stat-card plain"><div class="stat-info"><h3 id="rpt-chronic">0</h3><p>Chronic Absent</p></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>📊 Student Summary</h3></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>On Time</th>
+                <th>Late</th>
+                <th>Absent</th>
+                <th>Rate</th>
+              </tr>
+            </thead>
+            <tbody id="report-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ── MODAL: Add Student ────────────── -->
+  <div class="modal-overlay" id="modal-addStudent" role="dialog" aria-modal="true" aria-labelledby="modal-add-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-add-title">Register Student</h2>
+        <button class="close-btn" onclick="closeModal('addStudent')" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input type="text" id="reg-name" class="form-control" placeholder="e.g. John Doe" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>Student ID *</label>
+          <input type="text" id="reg-id" class="form-control" placeholder="e.g. STU-006" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>Class</label>
+          <input type="text" id="reg-class" class="form-control" placeholder="e.g. CS301 - OOAD" list="class-datalist" autocomplete="off">
+          <datalist id="class-datalist"></datalist>
+        </div>
+        <div class="form-group">
+          <label>Face Registration (optional)</label>
+          <video id="reg-video" autoplay muted playsinline class="reg-video"></video>
+          <div class="reg-actions">
+            <button class="btn btn-outline btn-sm" id="reg-cam-btn"  onclick="RegCam.toggle()">📷 Start Cam</button>
+            <button class="btn btn-primary btn-sm"  id="reg-snap-btn" onclick="RegCam.snap()" disabled>📸 Snap</button>
+          </div>
+          <div class="reg-photos" id="reg-photos-preview"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('addStudent')">Cancel</button>
+        <button class="btn btn-success" onclick="Students.save()">✓ Save Student</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MODAL: Edit Record ────────────── -->
+  <div class="modal-overlay" id="modal-editRecord" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="modal-edit-title">Edit Record</h2>
+        <button class="close-btn" onclick="closeModal('editRecord')" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-record-id">
+        <div class="form-group">
+          <label>Status</label>
+          <select id="edit-status" class="form-control">
+            <option value="on-time">On Time</option>
+            <option value="late">Late</option>
+            <option value="absent">Absent</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Note (optional)</label>
+          <input type="text" id="edit-note" class="form-control" placeholder="e.g. Medical excuse">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('editRecord')">Cancel</button>
+        <button class="btn btn-success" onclick="Records.saveEdit()">✓ Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts: order matters (DB → UI → Camera → App) -->
+  <script src="js/db.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
